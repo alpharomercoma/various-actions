@@ -11,7 +11,7 @@ index 771dbeb62..fe7e73c84 100644
  )
  
 diff --git a/examples/models/llama/tests/test_export_llama_lib.py b/examples/models/llama/tests/test_export_llama_lib.py
-index 03dc65838..6d739ab66 100644
+index 03dc65838..05f898336 100644
 --- a/examples/models/llama/tests/test_export_llama_lib.py
 +++ b/examples/models/llama/tests/test_export_llama_lib.py
 @@ -1185,6 +1185,89 @@ class ExportLlamaLibTest(unittest.TestCase):
@@ -20,9 +20,9 @@ index 03dc65838..6d739ab66 100644
  
 +    def test_kv_cache_dynamic_shape_forward_accepts_get_max_seq_len_tokens(self):
 +        """
-+        The text runner prefills in chunks of get_max_seq_len tokens, so a KV-cache,
-+        dynamic-shape export must accept that many tokens in one forward call and
-+        match the eager model on every full chunk.
++        The text runner prefills in chunks of at most get_max_seq_len tokens, so a
++        KV-cache, dynamic-shape export should accept that many tokens in one forward
++        call and match the eager model on every full chunk.
 +        """
 +        from executorch.extension.llm.custom_ops import custom_ops  # noqa: F401
 +        from executorch.runtime import Runtime
