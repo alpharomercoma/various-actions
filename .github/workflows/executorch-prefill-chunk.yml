@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       groups:
-        description: "Job groups to run: all, or any of releases variants mlx cross fix"
+        description: "Job groups to run: all, or any of releases variants mlx cross fix unit (unit is never part of all)"
         default: all
       main_commit:
         description: "pytorch/executorch commit for the source builds (fix, unit, nightly-from-source)"
@@ -219,6 +219,40 @@ jobs:
             ${{ runner.temp }}/prefill-chunk/result_*.json
             ${{ runner.temp }}/prefill-chunk/result_*.log
             ${{ runner.temp }}/prefill-chunk/*.export.log
+            ${{ runner.temp }}/prefill-chunk/summary.txt
+            ${{ runner.temp }}/prefill-chunk/ctest.log
+            ${{ runner.temp }}/prefill-chunk/pytest-*.log
+            ${{ runner.temp }}/prefill-chunk/build.log
+            ${{ runner.temp }}/prefill-chunk/cmake-build.log
+          if-no-files-found: warn
+
+  unit:
+    if: contains(inputs.groups, 'unit')
+    name: unit ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: flatc
+        run: if [ "$RUNNER_OS" = macOS ]; then brew install flatbuffers; else sudo apt-get install -y -q flatbuffers-compiler; fi; flatc --version
+      - name: C++ test_runner and the Python export tests
+        run: executorch-prefill-chunk/run.sh unit
+      - name: summary
+        if: always()
+        run: |
+          { echo "### unit ${{ matrix.os }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-${{ matrix.os }}
+          path: |
             ${{ runner.temp }}/prefill-chunk/summary.txt
             ${{ runner.temp }}/prefill-chunk/ctest.log
             ${{ runner.temp }}/prefill-chunk/pytest-*.log
