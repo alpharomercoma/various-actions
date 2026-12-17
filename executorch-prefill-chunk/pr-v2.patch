@@ -1,0 +1,77 @@
+diff --git a/examples/models/llama/tests/BUCK b/examples/models/llama/tests/BUCK
+index 771dbeb62..fe7e73c84 100644
+--- a/examples/models/llama/tests/BUCK
++++ b/examples/models/llama/tests/BUCK
+@@ -168,6 +168,7 @@ fbcode_target(_kind = python_unittest,
+         "//executorch/examples/models/llama:export_library",
+         "//executorch/examples/models/llama:llama_transformer",
+         "//executorch/extension/pybindings:portable_lib",
++        "//executorch/runtime:runtime",
+     ],
+ )
+ 
+diff --git a/examples/models/llama/tests/test_export_llama_lib.py b/examples/models/llama/tests/test_export_llama_lib.py
+index 03dc65838..47412ce9a 100644
+--- a/examples/models/llama/tests/test_export_llama_lib.py
++++ b/examples/models/llama/tests/test_export_llama_lib.py
+@@ -1185,6 +1185,60 @@ class ExportLlamaLibTest(unittest.TestCase):
+         for op, _op_info in delegation_info.delegation_by_operator.items():
+             self.assertTrue(op not in UNWANTED_OPS)
+ 
++    def test_kv_cache_dynamic_shape_forward_accepts_get_max_seq_len_tokens(self):
++        """
++        The text runner prefills in chunks of get_max_seq_len tokens, so a KV-cache,
++        dynamic-shape export must accept that many tokens in one forward call, and
++        give the eager model's logits for each full chunk.
++        """
++        from executorch.extension.llm.custom_ops import custom_ops  # noqa: F401
++        from executorch.runtime import Runtime
++
++        max_seq_len = 8
++        for max_context_len, sdpa in itertools.product((8, 16), (True, False)):
++            with self.subTest(max_context_len=max_context_len, sdpa=sdpa):
++                torch.manual_seed(0)
++                llm_config = LlmConfig()
++                llm_config.model.use_kv_cache = True
++                llm_config.model.use_sdpa_with_kv_cache = sdpa
++                llm_config.model.enable_dynamic_shape = True
++                llm_config.export.max_seq_length = max_seq_len
++                llm_config.export.max_context_length = max_context_len
++                with tempfile.TemporaryDirectory() as directory:
++                    llm_config.export.output_dir = directory
++                    builder = _export_llama(llm_config)
++                program = Runtime.get().load_program(builder.export_program.buffer)
++
++                self.assertEqual(
++                    program.load_method("get_max_seq_len").execute([])[0],
++                    max_seq_len,
++                )
++                self.assertEqual(
++                    program.metadata("forward").input_tensor_meta(0).sizes()[1],
++                    max_seq_len,
++                )
++                # Full chunks until the cache is full: one when the chunk equals
++                # the context, a second at start_pos = max_seq_len otherwise.
++                vocab_size = builder.metadata["get_vocab_size"]
++                tokens = torch.randint(0, vocab_size, (1, max_context_len))
++                forward = program.load_method("forward")
++                for start in range(0, max_context_len, max_seq_len):
++                    chunk = tokens[:, start : start + max_seq_len]
++                    input_pos = torch.tensor([start], dtype=torch.long)
++                    with torch.no_grad():
++                        expected = builder.model(chunk, {"input_pos": input_pos})
++                    actual = forward.execute([chunk, input_pos])[0]
++                    torch.testing.assert_close(
++                        actual, expected, atol=1e-4, rtol=1e-4
++                    )
++                with self.assertRaises(RuntimeError):
++                    program.load_method("forward").execute(
++                        [
++                            torch.ones(1, max_seq_len + 1, dtype=torch.long),
++                            torch.tensor([0], dtype=torch.long),
++                        ]
++                    )
++
+     def test_xnnpack_extended_ops_defaults_on(self):
+         args = build_args_parser().parse_args([])
+         self.assertTrue(args.xnnpack_extended_ops)

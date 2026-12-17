@@ -25,6 +25,8 @@ NIGHTLY_ET=1.6.0.dev20261008
 NIGHTLY_TORCH=2.16.0.dev20261008
 # main at the nightly above; the fix is applied on top of it in fix mode.
 MAIN_COMMIT=${MAIN_COMMIT:-9875560827}
+# Patch applied on top of MAIN_COMMIT in the source build; "none" builds MAIN_COMMIT as is.
+FIX_PATCH=${FIX_PATCH:-fix.patch}
 
 venv_for() {  # venv_for <version> -> prints the venv's python, installing it on first use
   local v=$1 dir="$WORK/venv-$1"
@@ -129,11 +131,11 @@ check() {  # check <python> <pte> <tokenizer> <json> [observe|fixed] [expected t
 build_source() {  # main + fix.patch, installed into venv-source (python bindings) and kept for the C++ build
   PY="$WORK/venv-source/bin/python"
   if [ ! -x "$PY" ]; then
-    echo "::group::build executorch $MAIN_COMMIT + fix.patch from source"
+    echo "::group::build executorch $MAIN_COMMIT + $FIX_PATCH from source"
     "$PY_BASE" -m venv "$WORK/venv-source"
     git clone -q https://github.com/pytorch/executorch.git "$WORK/src/executorch"
     git -C "$WORK/src/executorch" checkout -q "$MAIN_COMMIT"
-    git -C "$WORK/src/executorch" apply "$HERE/fix.patch"
+    [ "$FIX_PATCH" = none ] || git -C "$WORK/src/executorch" apply "$HERE/$FIX_PATCH"
     git -C "$WORK/src/executorch" submodule update --init --recursive -q
     (cd "$WORK/src/executorch" && "$PY" -m pip install -q --upgrade pip && PYTHON_EXECUTABLE="$PY" ./install_executorch.sh) \
       > "$WORK/build.log" 2>&1 || { tail -60 "$WORK/build.log"; exit 1; }
@@ -187,15 +189,36 @@ case $MODE in
     cmake --build "$B" --target test_runner -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)" \
       > "$WORK/cmake-build.log" 2>&1 || { tail -80 "$WORK/cmake-build.log"; exit 1; }
     echo "::endgroup::"
-    (cd "$B" && ctest -R '^test_runner$' --output-on-failure) | tee "$WORK/ctest.log"
-    # Show the new tests by name (ctest prints only the binary's verdict): same fixtures, filtered run.
-    T="$B/extension/llm/runner/test"
-    ET_PREFILL_CHUNK_BOUNDED_PATH="$T/PrefillChunk_bounded.pte" ET_PREFILL_CHUNK_FULL_PATH="$T/PrefillChunk_full.pte" \
-      "$T/test_runner" --gtest_filter='PrefillChunkSizeTest.*' | tee -a "$WORK/ctest.log"
-    grep -E "^\[ +(OK|FAILED|PASSED) +\]|tests passed|tests failed" "$WORK/ctest.log" | tee -a "$WORK/summary.txt"
-    # The exporter half: builder.py's dynamic-shape tests.
+    rc=0
+    (cd "$B" && ctest -R '^test_runner$' --output-on-failure) > "$WORK/ctest.log" 2>&1 || rc=1
+    grep -E "tests passed|tests failed|Failed|Passed" "$WORK/ctest.log" | tee -a "$WORK/summary.txt"
+    # The exporter half: builder.py's tests, and the export_llama end-to-end bound test.
     "$PY" -m pip install -q pytest
-    (cd "$WORK/src/executorch" && "$PY" -m pytest -q extension/llm/export/test/test_builder.py -k dynamic_shape) \
-      | tee -a "$WORK/ctest.log" | tail -3 | tee -a "$WORK/summary.txt" ;;
+    (cd "$WORK/src/executorch" && "$PY" -m pytest -q extension/llm/export/test/test_builder.py) \
+      > "$WORK/pytest-builder.log" 2>&1 || rc=1
+    tail -3 "$WORK/pytest-builder.log" | tee -a "$WORK/summary.txt"
+    (cd "$WORK/src/executorch" && "$PY" -m pytest -v examples/models/llama/tests/test_export_llama_lib.py \
+      -k get_max_seq_len_tokens) > "$WORK/pytest-export-llama.log" 2>&1 || rc=1
+    grep -E "PASSED|FAILED|SUBFAIL|SUBPASS|passed|failed|Error" "$WORK/pytest-export-llama.log" | tail -15 | tee -a "$WORK/summary.txt"
+    # Negative control: put the 1.1-1.5 bound (max_seq_len - 1) back in the installed builder.py; the test must fail.
+    BUILDER=$("$PY" -c "import executorch.extension.llm.export.builder as b; print(b.__file__)")
+    cp "$BUILDER" "$WORK/builder.py.orig"
+    "$PY" - "$BUILDER" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = '{1: torch.export.Dim("token_dim", max=self.max_seq_len)},\n                    {"input_pos": {0: 1}},'
+assert s.count(old) == 1, "KV-cache bound line not found"
+open(p, "w").write(s.replace(old, old.replace("max=self.max_seq_len)", "max=self.max_seq_len - 1)")))
+PYEOF
+    if (cd "$WORK/src/executorch" && "$PY" -m pytest -q examples/models/llama/tests/test_export_llama_lib.py \
+        -k get_max_seq_len_tokens) > "$WORK/pytest-export-llama-mutant.log" 2>&1; then
+      echo "negative control: test PASSED with max_seq_len - 1 (should fail)" | tee -a "$WORK/summary.txt"; rc=1
+    else
+      echo "negative control: test fails with max_seq_len - 1, as it should" | tee -a "$WORK/summary.txt"
+      grep -m3 -E "AssertionError|!=" "$WORK/pytest-export-llama-mutant.log" | tee -a "$WORK/summary.txt" || true
+    fi
+    cp "$WORK/builder.py.orig" "$BUILDER"
+    [ $rc -eq 0 ] || { tail -80 "$WORK/ctest.log" "$WORK/pytest-builder.log" "$WORK/pytest-export-llama.log"; exit 1; } ;;
   *) echo "unknown mode $MODE"; exit 2 ;;
 esac

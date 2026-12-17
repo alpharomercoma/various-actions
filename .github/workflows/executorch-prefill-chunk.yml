@@ -14,6 +14,9 @@ on:
       main_commit:
         description: "pytorch/executorch commit for the source builds (fix, unit, nightly-from-source)"
         default: "9875560827"
+      fix_patch:
+        description: "Patch in executorch-prefill-chunk/ applied to main_commit, or none"
+        default: fix.patch
 
 defaults:
   run:
@@ -22,6 +25,7 @@ defaults:
 env:
   PYTHONUTF8: "1"
   MAIN_COMMIT: ${{ inputs.main_commit || '9875560827' }}
+  FIX_PATCH: ${{ inputs.fix_patch || 'fix.patch' }}
 
 jobs:
   releases:
@@ -200,7 +204,8 @@ jobs:
           executorch-prefill-chunk/run.sh fix stories110m 512 512 fp32 || rc=1
           executorch-prefill-chunk/run.sh fix qwen3_0_6b 512 512 fp32 || rc=1
           exit $rc
-      - name: C++ test_runner with the new tests
+      - name: C++ test_runner and the Python export tests
+        if: always()
         run: executorch-prefill-chunk/run.sh unit
       - name: summary
         if: always()
@@ -216,6 +221,7 @@ jobs:
             ${{ runner.temp }}/prefill-chunk/*.export.log
             ${{ runner.temp }}/prefill-chunk/summary.txt
             ${{ runner.temp }}/prefill-chunk/ctest.log
+            ${{ runner.temp }}/prefill-chunk/pytest-*.log
             ${{ runner.temp }}/prefill-chunk/build.log
             ${{ runner.temp }}/prefill-chunk/cmake-build.log
           if-no-files-found: warn
