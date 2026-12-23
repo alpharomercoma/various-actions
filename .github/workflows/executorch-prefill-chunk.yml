@@ -39,8 +39,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # Some wheels (1.2.0) do not bundle flatc, which the XNNPACK serializer runs.
@@ -51,7 +51,7 @@ jobs:
         if: always()
         run: |
           { echo "### release ${{ matrix.version }} ${{ matrix.model }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: releases-${{ matrix.version }}-${{ matrix.model }}
@@ -86,8 +86,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # Some wheels (1.2.0) do not bundle flatc, which the XNNPACK serializer runs.
@@ -98,7 +98,7 @@ jobs:
         if: always()
         run: |
           { echo "### ${{ matrix.os }} ${{ matrix.version }} ${{ matrix.model }} S${{ matrix.s }} C${{ matrix.c }} ${{ matrix.quant }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: variants-${{ matrix.os }}-${{ matrix.version }}-${{ matrix.model }}-S${{ matrix.s }}-C${{ matrix.c }}-${{ matrix.quant }}
@@ -122,8 +122,8 @@ jobs:
     env:
       BACKEND: mlx
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: executorch-prefill-chunk/run.sh repro ${{ matrix.version }} ${{ matrix.model }} 128 512 fp32
@@ -131,7 +131,7 @@ jobs:
         if: always()
         run: |
           { echo "### mlx ${{ matrix.version }} ${{ matrix.model }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mlx-${{ matrix.version }}-${{ matrix.model }}
@@ -154,8 +154,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # Some wheels (1.2.0) do not bundle flatc, which the XNNPACK serializer runs.
@@ -166,7 +166,7 @@ jobs:
         if: always()
         run: |
           { echo "### export ${{ matrix.export }} run ${{ matrix.run }} ${{ matrix.model }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cross-${{ matrix.export }}-${{ matrix.run }}-${{ matrix.model }}
@@ -186,8 +186,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # Some wheels (1.2.0) do not bundle flatc, which the XNNPACK serializer runs.
@@ -211,7 +211,7 @@ jobs:
         if: always()
         run: |
           { echo "### fix ${{ matrix.os }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fix-${{ matrix.os }}
@@ -236,8 +236,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: flatc
@@ -248,7 +248,7 @@ jobs:
         if: always()
         run: |
           { echo "### unit ${{ matrix.os }}"; echo '```'; cat "$RUNNER_TEMP/prefill-chunk/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unit-${{ matrix.os }}

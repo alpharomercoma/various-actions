@@ -29,8 +29,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: executorch-lfm2-conv-state/run.sh unit ${{ matrix.runtime }}
@@ -44,8 +44,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: executorch-lfm2-conv-state/buck_closure.sh
@@ -72,8 +72,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: reproduce and verify
@@ -83,7 +83,7 @@ jobs:
         run: |
           f="$RUNNER_TEMP/lfm2-conv-state/summary.txt"
           { echo "### ${{ matrix.os }} ${{ matrix.runtime }} ${{ matrix.model }} ${{ matrix.recipe }}"; echo '```'; cat "$f" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: result-${{ matrix.os }}-${{ matrix.runtime }}-${{ matrix.model }}-${{ matrix.recipe }}
