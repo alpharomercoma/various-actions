@@ -16,12 +16,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: free disk
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: executorch-prefill-chunk/android.sh
@@ -32,7 +32,7 @@ jobs:
           cp "$RUNNER_TEMP"/prefill-android/*.log "$RUNNER_TEMP/prefill-android/out/logs/" 2>/dev/null || true
           { echo '### MANIFEST'; echo '```'; cat "$RUNNER_TEMP/prefill-android/out/MANIFEST.txt" 2>/dev/null; echo '```';
             echo '### host check of the XNNPACK export'; echo '```'; cat "$RUNNER_TEMP/prefill-android/out/host_check_xnnpack.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: prefill-android
